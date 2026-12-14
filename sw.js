@@ -1,5 +1,5 @@
 // オフライン対応：ネットにつながるときは最新を取得し、つながらないときは保存済みのものを使う
-const CACHE = 'wordbook-v1';
+const CACHE = 'wordbook-v2';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'words.csv', 'manifest.json'];
 
 self.addEventListener('install', e => {

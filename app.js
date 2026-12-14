@@ -8,7 +8,7 @@ const SETTINGS_KEY = 'wordbook.settings.v1';
 // ===== 状態 =====
 let words = [];                 // {en, ja, tag}
 let stats = loadJSON(STATS_KEY, {});   // en -> {c, w, streak, last}
-let settings = Object.assign({ mode: 'card', range: 'all', count: '10', tag: '' },
+let settings = Object.assign({ mode: 'card', range: 'all', count: '10', tag: '', speak: 'on' },
                              loadJSON(SETTINGS_KEY, {}));
 let quiz = null;                // {items, i, wrong:[], correct}
 
@@ -95,6 +95,52 @@ function shuffle(a) {
     [a[i], a[j]] = [a[j], a[i]];
   }
   return a;
+}
+
+// ===== 読み上げ（iPhone内蔵の英語音声を使う） =====
+const synth = window.speechSynthesis;
+let enVoice = null;
+
+function pickVoice() {
+  if (!synth) return;
+  const voices = synth.getVoices().filter(v => /^en[-_]/i.test(v.lang));
+  enVoice =
+    voices.find(v => /en[-_]US/i.test(v.lang) && v.localService) ||
+    voices.find(v => /en[-_]US/i.test(v.lang)) ||
+    voices[0] || null;
+}
+if (synth) {
+  pickVoice();
+  synth.addEventListener?.('voiceschanged', pickVoice);
+}
+
+// 単語として読む略語（それ以外の大文字略語は1文字ずつ読む）
+const WORD_ACRONYMS = new Set(['GATT', 'IATA']);
+
+// 表示用の英語を、読み上げやすい形に整える
+//   "Bill of Lading (B/L)" → "Bill of Lading, B L"
+//   "FOB" → "F O B"
+function speechText(en) {
+  return en
+    .replace(/[~〜～]/g, ' ')                 // 熟語の「~」は読まない
+    .replace(/\s*\(/g, ', ').replace(/\)/g, '')
+    .replace(/\//g, ' ')
+    .replace(/\b[A-Z]{2,6}\b/g, m => WORD_ACRONYMS.has(m) ? m : m.split('').join(' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function speak(en) {
+  if (!synth) return;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(speechText(en));
+  u.lang = 'en-US';
+  if (enVoice) u.voice = enVoice;
+  u.rate = 0.9;
+  const btn = $('btn-speak');
+  u.onstart = () => btn.classList.add('playing');
+  u.onend = u.onerror = () => btn.classList.remove('playing');
+  synth.speak(u);
 }
 
 // ===== 画面切り替え =====
@@ -191,7 +237,14 @@ function renderQuestion() {
   $('card-actions').hidden = true;
   $('choices').hidden = isCard;
   if (!isCard) renderChoices(w);
+  if (settings.speak === 'on') speak(w.en);
 }
+
+$('btn-speak').hidden = !synth;
+$('btn-speak').addEventListener('click', e => {
+  e.stopPropagation();          // カードのタップ（答えを表示）と区別する
+  speak(quiz.items[quiz.i].en);
+});
 
 // --- カード式 ---
 function reveal() {
@@ -289,12 +342,18 @@ function renderResult() {
   $('r-detail').textContent = `${total} 問中 ${quiz.correct} 問正解`;
   $('r-wrong').innerHTML = quiz.wrong.length
     ? `<div class="wrong-list"><h2>間違えた単語（${quiz.wrong.length}）</h2>` +
-      quiz.wrong.map(w => `<div class="wrong-item"><b>${esc(w.en)}</b><span>${esc(w.ja)}</span></div>`).join('') +
+      quiz.wrong.map(w => `<div class="wrong-item" data-en="${esc(w.en)}"><b>${esc(w.en)}</b><span>${esc(w.ja)}</span></div>`).join('') +
       '</div>'
     : '';
   $('btn-retry-wrong').hidden = quiz.wrong.length === 0;
   show('result');
 }
+
+// 結果画面の単語をタップすると発音を聞ける
+$('r-wrong').addEventListener('click', e => {
+  const item = e.target.closest('.wrong-item');
+  if (item) speak(item.dataset.en);
+});
 
 $('btn-retry-wrong').addEventListener('click', () => startQuiz(shuffle(quiz.wrong.slice())));
 $('btn-home').addEventListener('click', () => { renderStart(); show('start'); });

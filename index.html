@@ -32,6 +32,14 @@
     </div>
 
     <div class="group">
+      <div class="label">英語の自動読み上げ</div>
+      <div class="seg" data-name="speak">
+        <button data-value="on" class="on">オン</button>
+        <button data-value="off">オフ</button>
+      </div>
+    </div>
+
+    <div class="group">
       <div class="label">出題範囲</div>
       <div class="seg" data-name="range">
         <button data-value="all" class="on">すべて</button>
@@ -69,6 +77,12 @@
     <div id="card" class="card">
       <div class="tag" id="q-tag"></div>
       <div class="en" id="q-en"></div>
+      <button id="btn-speak" class="speak" aria-label="発音を聞く">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>
+        </svg>
+        <span>発音</span>
+      </button>
       <div class="ja" id="q-ja" hidden></div>
       <div class="hint" id="q-hint">タップして答えを見る</div>
     </div>
